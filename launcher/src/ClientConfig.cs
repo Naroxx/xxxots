@@ -31,6 +31,8 @@ namespace LauncherConfig
 		public string botExecutable { get; set; }
 		public string botFolder { get; set; }
 		public string botPageUrl { get; set; }
+		// 2.2: OTClient of this server (each server's own config); without version/url/sha256 the button is hidden
+		public OtcEntry otclient { get; set; }
 
 		// Loaded once by SplashScreen and shared with MainWindow
 		public static ClientConfig Current { get; private set; }
@@ -125,6 +127,17 @@ namespace LauncherConfig
 				return "";
 			}
 		}
+	}
+
+	public class OtcEntry
+	{
+		public string version { get; set; }
+		public string url { get; set; }
+		public string sha256 { get; set; }
+		public string executable { get; set; }
+		public string folder { get; set; }
+		// Download size shown before the first download (MB), optional
+		public int sizeMb { get; set; }
 	}
 
 	public class ReplaceFolderName

@@ -306,7 +306,7 @@ namespace LauncherConfig
 		}
 
 		// Extracts and refuses entries that would land outside the staging folder
-		private static void ExtractZip(string zipPath, string stagingPath)
+		internal static void ExtractZip(string zipPath, string stagingPath)
 		{
 			string root = Path.GetFullPath(stagingPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 			Directory.CreateDirectory(root);
@@ -332,7 +332,7 @@ namespace LauncherConfig
 
 		// ------------------------------------------------------------ helpers
 
-		private static bool IsPlainName(string name)
+		internal static bool IsPlainName(string name)
 		{
 			return !string.IsNullOrWhiteSpace(name)
 				&& name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
@@ -344,7 +344,7 @@ namespace LauncherConfig
 			return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 		}
 
-		private static string ComputeSha256(string path)
+		internal static string ComputeSha256(string path)
 		{
 			using (SHA256 sha = SHA256.Create())
 			using (FileStream stream = File.OpenRead(path))
@@ -353,7 +353,7 @@ namespace LauncherConfig
 			}
 		}
 
-		private static void TryDeleteFile(string path)
+		internal static void TryDeleteFile(string path)
 		{
 			try
 			{
@@ -368,7 +368,7 @@ namespace LauncherConfig
 			}
 		}
 
-		private static void TryDeleteDirectory(string path)
+		internal static void TryDeleteDirectory(string path)
 		{
 			try
 			{
@@ -383,7 +383,7 @@ namespace LauncherConfig
 		}
 
 		// Works for 64-bit processes from a 32-bit launcher (Process.MainModule does not)
-		private static string ImagePath(int pid)
+		internal static string ImagePath(int pid)
 		{
 			IntPtr handle = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
 			if (handle == IntPtr.Zero)

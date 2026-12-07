@@ -1,8 +1,8 @@
 {
 	"clientVersion": "15.00.249ccc-8",
-	"launcherVersion": "2.1",
-	"launcherUrl": "https://github.com/Naroxx/xxxots/releases/download/launcher-2.1/XXXOTS-Launcher.zip",
-	"launcherSha256": "073b95fadce03b25c50af3f2cacc142220b3d74392377ec4a2f518076e73c493",
+	"launcherVersion": "2.2",
+	"launcherUrl": "https://github.com/Naroxx/xxxots/releases/download/launcher-2.2/XXXOTS-Launcher.zip",
+	"launcherSha256": "ce18bae8c63c116f0196bd7634d8aedde6116b2525b61a977d19e56fe3440f9d",
 	"replaceFolders": true,
 	"replaceFolderName": [
 		{
@@ -27,5 +27,13 @@
 	"botSha256": "e88ce573157b1eade07ff5fffee8d05beb578b94896ede943ecb763203ab9746",
 	"botExecutable": "XXXBOT.exe",
 	"botFolder": "XXXBOT",
-	"botPageUrl": "https://xxxots.pl/index.php/downloads#xxxbot"
+	"botPageUrl": "https://xxxots.pl/index.php/downloads#xxxbot",
+	"otclient": {
+		"version": "2026.12.07b",
+		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.07b/XXXOTS-OTClient.zip",
+		"sha256": "e55ae691ccaa4c5b171a65e77bc15e328a6f1542e63b39f9f456e47b8eaa0a55",
+		"executable": "XXXOTS-OTClient.exe",
+		"folder": "XXXOTS-OTClient",
+		"sizeMb": 283
+	}
 }

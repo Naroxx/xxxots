@@ -44,6 +44,16 @@ namespace CanaryLauncherUpdate
 		bool botBusy = false;
 		bool botUiLoading = false;
 
+		// 2.2: OTClient for each server (from each server's own config, "otclient")
+		OtcManager otcXxx;
+		OtcManager otcUltra;
+		bool otcXxxBusy = false;
+		bool otcUltraBusy = false;
+		bool AnyOtcBusy => otcXxxBusy || otcUltraBusy;
+		// 2.2 (owner 07.12): an OTClient tile is selected like a server tile; the big button then downloads / updates / starts it
+		OtcManager currentOtc;
+		private const string LastTargetFile = "launcher_last_target.txt";
+
 		private static string LauncherDirectory => AppDomain.CurrentDomain.BaseDirectory;
 
 		private string GetLauncherPath(bool onlyBaseDirectory = false)
@@ -114,6 +124,9 @@ namespace CanaryLauncherUpdate
 		{
 			labelVersion.Text = "v" + programVersion;
 			bot = new BotManager(LauncherDirectory, ServerProfile.Xxx.Config);
+			otcXxx = new OtcManager(LauncherDirectory, "xxx", ServerProfile.Xxx.Config?.otclient, "XXXOTS-OTClient", "XXXOTS-OTClient.exe");
+			otcUltra = new OtcManager(LauncherDirectory, "ultra", ServerProfile.Ultra.Config?.otclient, "XXXOTSULTRA-OTClient", "XXXOTSULTRA-OTClient.exe");
+			RefreshOtc();
 			tileXxxName.Text = ServerProfile.Xxx.DisplayName;
 			tileXxxSub.Text = ServerProfile.Xxx.Subtitle;
 			tileUltraName.Text = ServerProfile.Ultra.DisplayName;
@@ -125,6 +138,14 @@ namespace CanaryLauncherUpdate
 				start = ServerProfile.Xxx;
 			}
 			SelectServer(start);
+			if (LoadLastTargetIsOtc())
+			{
+				OtcManager otc = OtcOf(start);
+				if (otc != null && otc.IsOffered)
+				{
+					SelectOtc(start, otc);
+				}
+			}
 			RefreshStatusAsync();
 		}
 
@@ -166,24 +187,64 @@ namespace CanaryLauncherUpdate
 
 		private void SelectServer(ServerProfile profile)
 		{
-			if (downloading || profile == null)
+			SelectTarget(profile, null);
+		}
+
+		private void SelectOtc(ServerProfile profile, OtcManager otc)
+		{
+			SelectTarget(profile, otc);
+		}
+
+		private OtcManager OtcOf(ServerProfile profile)
+		{
+			return profile == ServerProfile.Ultra ? otcUltra : otcXxx;
+		}
+
+		private bool LoadLastTargetIsOtc()
+		{
+			try
+			{
+				string path = Path.Combine(LauncherDirectory, LastTargetFile);
+				return File.Exists(path) && File.ReadAllText(path).Trim() == "otc";
+			}
+			catch (Exception)
+			{
+				return false;
+			}
+		}
+
+		private void SelectTarget(ServerProfile profile, OtcManager otc)
+		{
+			// The big button and its progress bar are shared - no switching while anything downloads there
+			if (downloading || AnyOtcBusy || profile == null)
 			{
 				return;
 			}
 
 			current = profile;
+			currentOtc = otc;
+			try
+			{
+				File.WriteAllText(Path.Combine(LauncherDirectory, LastTargetFile), otc != null ? "otc" : "client");
+			}
+			catch (Exception)
+			{
+			}
 			ServerProfile.SaveLastChoice(LauncherDirectory, profile);
 
 			// Look of the selected server
 			backgroundBrush.ImageSource = Img(profile.Asset("background.jpg"));
 			ImageLogoServer.Source = Img(profile.Asset("logo.png"));
 			bgButtonBrush.ImageSource = Img(profile.Asset("bg_button_update.png"));
+
 			bgHintsBrush.ImageSource = Img(profile.Asset("bg_hints.png"));
 
 			Brush accent = (Brush)new BrushConverter().ConvertFromString(profile.AccentColor);
 			Brush idle = new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80));
-			tileXxx.BorderBrush = profile == ServerProfile.Xxx ? accent : idle;
-			tileUltra.BorderBrush = profile == ServerProfile.Ultra ? accent : idle;
+			tileXxx.BorderBrush = profile == ServerProfile.Xxx && otc == null ? accent : idle;
+			tileUltra.BorderBrush = profile == ServerProfile.Ultra && otc == null ? accent : idle;
+			otcXxxButton.BorderBrush = otc != null && otc == otcXxx ? accent : idle;
+			otcUltraButton.BorderBrush = otc != null && otc == otcUltra ? accent : idle;
 			// wlasciciel 25.10: niewybrany kafelek bez przygaszenia - wybrany wyroznia tylko ramka w kolorze serwera
 
 			RefreshClientState();
@@ -201,6 +262,12 @@ namespace CanaryLauncherUpdate
 				buttonPlay.Visibility = Visibility.Collapsed;
 				labelClientVersion.Content = "Unavailable";
 				labelClientVersion.Visibility = Visibility.Visible;
+				return;
+			}
+
+			if (currentOtc != null)
+			{
+				RefreshOtcState();
 				return;
 			}
 
@@ -234,6 +301,35 @@ namespace CanaryLauncherUpdate
 			}
 		}
 
+		// 2.2: Download / Update / Play of the selected OTClient
+		private void RefreshOtcState()
+		{
+			OtcManager otc = currentOtc;
+			buttonPlay.Visibility = Visibility.Visible;
+			labelClientVersion.Visibility = Visibility.Visible;
+			if (!otc.IsInstalled)
+			{
+				SetButton(false);
+				labelClientVersion.Content = "Download";
+				buttonPlay_tooltip.Text = otc.SizeMb > 0 ? "Download OTClient (" + otc.SizeMb + " MB)" : "Download OTClient";
+				needUpdate = true;
+			}
+			else if (otc.UpdateAvailable)
+			{
+				SetButton(false);
+				labelClientVersion.Content = "Update";
+				buttonPlay_tooltip.Text = "Update OTClient to " + otc.LatestVersion;
+				needUpdate = true;
+			}
+			else
+			{
+				SetButton(true);
+				labelClientVersion.Content = "OTC " + current.ReadyLabel;
+				buttonPlay_tooltip.Text = "OTClient " + otc.InstalledVersion;
+				needUpdate = false;
+			}
+		}
+
 		private void SetButton(bool play, bool hover = false)
 		{
 			string name = play ? (hover ? "button_hover_play.png" : "button_play.png") : (hover ? "button_hover_update.png" : "button_update.png");
@@ -256,8 +352,14 @@ namespace CanaryLauncherUpdate
 
 		private async void buttonPlay_Click(object sender, RoutedEventArgs e)
 		{
-			if (!current.IsAvailable || botBusy || downloading)
+			if (!current.IsAvailable || botBusy || downloading || AnyOtcBusy)
 			{
+				return;
+			}
+
+			if (currentOtc != null)
+			{
+				await PlayOrInstallOtc(currentOtc);
 				return;
 			}
 
@@ -292,6 +394,130 @@ namespace CanaryLauncherUpdate
 			}
 
 			StartClient();
+		}
+
+		// ------------------------------------------------------------ OTClient (2.2)
+
+		private void RefreshOtc()
+		{
+			RefreshOtcButton(otcXxx, otcXxxBusy, otcXxxButton, otcXxxStatus, otcXxxTip, "XXXOTS (Long Term)");
+			RefreshOtcButton(otcUltra, otcUltraBusy, otcUltraButton, otcUltraStatus, otcUltraTip, "XXXOTS ULTRA");
+		}
+
+		private void RefreshOtcButton(OtcManager otc, bool busy, System.Windows.Controls.Button button, System.Windows.Controls.TextBlock status,
+			System.Windows.Controls.TextBlock tip, string serverName)
+		{
+			if (otc == null || !otc.IsOffered)
+			{
+				button.Visibility = Visibility.Collapsed;
+				return;
+			}
+
+			button.Visibility = Visibility.Visible;
+			if (busy)
+			{
+				status.Text = "Pobieranie…";
+				status.Foreground = new SolidColorBrush(Color.FromRgb(0xF6, 0xCF, 0x7A));
+				return;
+			}
+
+			if (!otc.IsInstalled)
+			{
+				status.Text = otc.SizeMb > 0 ? "Pobierz · " + otc.SizeMb + " MB" : "Pobierz";
+				status.Foreground = new SolidColorBrush(Color.FromRgb(0xF6, 0xCF, 0x7A));
+				tip.Text = "OTClient dla " + serverName + " — kliknij, a potem Download";
+			}
+			else if (otc.UpdateAvailable)
+			{
+				status.Text = "Nowa wersja!";
+				status.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9A, 0x3C));
+				tip.Text = "OTClient dla " + serverName + " — nowa wersja " + otc.LatestVersion + " (masz " + otc.InstalledVersion + ")";
+			}
+			else
+			{
+				status.Text = "Zainstalowany ✓";
+				status.Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0xE3, 0x3A));
+				tip.Text = "OTClient dla " + serverName + " — wersja " + otc.InstalledVersion;
+			}
+		}
+
+		private void otcXxxButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (otcXxx != null && otcXxx.IsOffered && ServerProfile.Xxx.IsAvailable)
+			{
+				SelectOtc(ServerProfile.Xxx, otcXxx);
+			}
+		}
+
+		private void otcUltraButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (otcUltra != null && otcUltra.IsOffered && ServerProfile.Ultra.IsAvailable)
+			{
+				SelectOtc(ServerProfile.Ultra, otcUltra);
+			}
+		}
+
+		private async Task PlayOrInstallOtc(OtcManager otc)
+		{
+			if (otc.NeedsInstall)
+			{
+				if (otc.RunningFromOurFolder())
+				{
+					MessageBox.Show("OTClient jest uruchomiony.\nZamknij go, a potem kliknij „Update” jeszcze raz.",
+						"OTClient", MessageBoxButton.OK, MessageBoxImage.Information);
+					return;
+				}
+
+				bool isXxx = otc == otcXxx;
+				if (isXxx) otcXxxBusy = true; else otcUltraBusy = true;
+				progressbarDownload.Value = 0;
+				labelDownloadPercent.Content = "Download...";
+				labelDownloadPercent.Visibility = Visibility.Visible;
+				progressbarDownload.Visibility = Visibility.Visible;
+				labelClientVersion.Visibility = Visibility.Collapsed;
+				buttonPlay.Visibility = Visibility.Collapsed;
+				RefreshOtc();
+				try
+				{
+					await otc.InstallAsync(
+						(percent, received, total) => Dispatcher.BeginInvoke(new Action(() =>
+						{
+							progressbarDownload.Value = percent;
+							labelDownloadPercent.Content = total > 0 ? SizeSuffix(received) + " / " + SizeSuffix(total) : percent + "%";
+						})),
+						() => Dispatcher.BeginInvoke(new Action(() =>
+						{
+							progressbarDownload.Value = 100;
+							labelDownloadPercent.Content = "Finishing, wait...";
+						})));
+				}
+				catch (Exception ex)
+				{
+					MessageBox.Show("Nie udało się pobrać OTClienta:\n" + ex.GetBaseException().Message, "OTClient", MessageBoxButton.OK, MessageBoxImage.Error);
+				}
+				finally
+				{
+					if (isXxx) otcXxxBusy = false; else otcUltraBusy = false;
+					RefreshOtc();
+					RefreshClientState();
+				}
+				return;
+			}
+
+			// Owner 07.12: OTClient has its own bot - XXXBOT is never started with it
+			try
+			{
+				otc.Start();
+			}
+			catch (Exception ex)
+			{
+				MessageBox.Show("Nie udało się uruchomić OTClienta:\n" + ex.GetBaseException().Message, "OTClient", MessageBoxButton.OK, MessageBoxImage.Error);
+				return;
+			}
+			if (!botBusy)
+			{
+				Close();
+			}
 		}
 
 		// ------------------------------------------------------------ XXXBOT (2.1)
@@ -662,7 +888,7 @@ namespace CanaryLauncherUpdate
 
 		private void CloseButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (botBusy)
+			if (botBusy || AnyOtcBusy)
 			{
 				return;
 			}

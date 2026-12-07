@@ -63,6 +63,7 @@
     <Compile Include="src\SplashScreen.xaml.cs" />
     <Compile Include="src\ServerProfile.cs" />
     <Compile Include="src\BotManager.cs" />
+    <Compile Include="src\OtcManager.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
   </ItemGroup>
   <ItemGroup>

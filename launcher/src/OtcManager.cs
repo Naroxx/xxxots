@@ -1,0 +1,216 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+
+namespace LauncherConfig
+{
+	// 2.2: OTClient for each server (owner 07.12.2026: small OTC buttons under the XXXOTS and ULTRA tiles,
+	// clients hosted as GitHub releases, the launcher downloads and updates them).
+	// Data comes from the "otclient" object in that server's config. Without it the button is hidden.
+	// OTClient keeps the player's settings in %APPDATA% (its own user dir), so the program folder is
+	// replaced as a whole on every update - no stale modules from an older version are left behind.
+	// XXXBOT is never started with OTClient (OTClient has its own bot).
+	public class OtcManager
+	{
+		private const string OldSuffix = ".old";
+
+		private readonly string launcherDirectory;
+		private readonly OtcEntry entry;
+
+		public string Key { get; private set; }
+
+		public OtcManager(string launcherDirectory, string key, OtcEntry entry, string defaultFolder, string defaultExecutable)
+		{
+			this.launcherDirectory = launcherDirectory;
+			this.entry = entry;
+			Key = key;
+			Folder = Path.Combine(launcherDirectory, BotManager.IsPlainName(entry?.folder) ? entry.folder : defaultFolder);
+			ExeName = BotManager.IsPlainName(entry?.executable) ? entry.executable : defaultExecutable;
+		}
+
+		public string Folder { get; private set; }
+		public string ExeName { get; private set; }
+		public string ExePath => Path.Combine(Folder, ExeName);
+		private string VersionFile => Path.Combine(launcherDirectory, "launcher_otc_" + Key + ".json");
+		private string DownloadPath => Path.Combine(launcherDirectory, "otc-" + Key + "-update.zip");
+		private string StagingPath => Path.Combine(launcherDirectory, "otc-" + Key + "-update");
+
+		public bool IsOffered => entry != null
+			&& !string.IsNullOrWhiteSpace(entry.version)
+			&& !string.IsNullOrWhiteSpace(entry.url)
+			&& !string.IsNullOrWhiteSpace(entry.sha256);
+
+		public string LatestVersion => entry?.version;
+		public int SizeMb => entry != null ? entry.sizeMb : 0;
+
+		public bool IsInstalled => File.Exists(ExePath) && InstalledVersion != null;
+
+		public string InstalledVersion
+		{
+			get
+			{
+				try
+				{
+					if (File.Exists(VersionFile))
+					{
+						Installed info = JsonConvert.DeserializeObject<Installed>(File.ReadAllText(VersionFile));
+						return string.IsNullOrWhiteSpace(info?.version) ? null : info.version;
+					}
+				}
+				catch (Exception)
+				{
+				}
+				return null;
+			}
+		}
+
+		public bool UpdateAvailable => IsOffered && IsInstalled && !string.Equals(InstalledVersion, LatestVersion, StringComparison.Ordinal);
+
+		public bool NeedsInstall => IsOffered && (!IsInstalled || UpdateAvailable);
+
+		private class Installed
+		{
+			public string version { get; set; }
+		}
+
+		// ------------------------------------------------------------ running client
+
+		public bool RunningFromOurFolder()
+		{
+			string ours = Path.GetFullPath(ExePath);
+			foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)))
+			{
+				try
+				{
+					string path = BotManager.ImagePath(p.Id);
+					// A process whose path cannot be read counts as ours (never replace files under a running client)
+					if (path == null || string.Equals(Path.GetFullPath(path), ours, StringComparison.OrdinalIgnoreCase))
+					{
+						return true;
+					}
+				}
+				finally
+				{
+					p.Dispose();
+				}
+			}
+			return false;
+		}
+
+		public void Start()
+		{
+			Process.Start(new ProcessStartInfo(ExePath) { WorkingDirectory = Folder, UseShellExecute = true });
+		}
+
+		// ------------------------------------------------------------ download / update
+
+		// Downloads the published archive, checks its SHA-256 and swaps the whole program folder.
+		// Any failure leaves the installed version as it was.
+		public async Task InstallAsync(Action<int, long, long> progress, Action verifying)
+		{
+			BotManager.TryDeleteFile(DownloadPath);
+			BotManager.TryDeleteDirectory(StagingPath);
+			OtcEntry e = entry;
+
+			try
+			{
+				using (WebClient webClient = new WebClient())
+				{
+					if (progress != null)
+					{
+						webClient.DownloadProgressChanged += (s, a) => progress(a.ProgressPercentage, a.BytesReceived, a.TotalBytesToReceive);
+					}
+					await webClient.DownloadFileTaskAsync(new Uri(e.url), DownloadPath);
+				}
+
+				verifying?.Invoke();
+				await Task.Run(() =>
+				{
+					if (!string.Equals(BotManager.ComputeSha256(DownloadPath), e.sha256, StringComparison.OrdinalIgnoreCase))
+					{
+						throw new InvalidDataException("Pobrany plik jest uszkodzony (zła suma kontrolna). Spróbuj ponownie.");
+					}
+
+					BotManager.ExtractZip(DownloadPath, StagingPath);
+					BotManager.TryDeleteFile(DownloadPath);
+					string source = FindProgramFolder(StagingPath);
+					if (source == null)
+					{
+						throw new InvalidDataException("W pobranej paczce nie ma " + ExeName + ".");
+					}
+
+					if (RunningFromOurFolder())
+					{
+						throw new IOException("OTClient jest uruchomiony. Zamknij go i spróbuj ponownie.");
+					}
+
+					SwapFolder(source, Folder);
+					File.WriteAllText(VersionFile, JsonConvert.SerializeObject(new Installed { version = e.version }, Formatting.Indented));
+				});
+			}
+			finally
+			{
+				BotManager.TryDeleteFile(DownloadPath);
+				BotManager.TryDeleteDirectory(StagingPath);
+			}
+		}
+
+		// The archive keeps the program in one folder ("XXXOTS-OTClient-1.0/") or directly at its root
+		private string FindProgramFolder(string stagingPath)
+		{
+			if (File.Exists(Path.Combine(stagingPath, ExeName)))
+			{
+				return stagingPath;
+			}
+			foreach (string dir in Directory.GetDirectories(stagingPath))
+			{
+				if (File.Exists(Path.Combine(dir, ExeName)))
+				{
+					return dir;
+				}
+			}
+			return null;
+		}
+
+		// New folder in, old folder out; the old one comes back when the move fails
+		private static void SwapFolder(string source, string target)
+		{
+			string old = target.TrimEnd(Path.DirectorySeparatorChar) + OldSuffix;
+			BotManager.TryDeleteDirectory(old);
+			if (Directory.Exists(old))
+			{
+				throw new IOException("Nie można usunąć " + old + ". Zamknij OTClient i spróbuj ponownie.");
+			}
+
+			bool hadOld = false;
+			if (Directory.Exists(target))
+			{
+				Directory.Move(target, old);
+				hadOld = true;
+			}
+			try
+			{
+				Directory.Move(source, target);
+			}
+			catch (Exception)
+			{
+				if (hadOld)
+				{
+					try
+					{
+						BotManager.TryDeleteDirectory(target);
+						Directory.Move(old, target);
+					}
+					catch (Exception)
+					{
+					}
+				}
+				throw;
+			}
+			BotManager.TryDeleteDirectory(old);
+		}
+	}
+}
