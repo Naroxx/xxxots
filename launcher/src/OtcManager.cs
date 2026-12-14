@@ -10,8 +10,9 @@ namespace LauncherConfig
 	// 2.2: OTClient for each server (owner 07.12.2026: small OTC buttons under the XXXOTS and ULTRA tiles,
 	// clients hosted as GitHub releases, the launcher downloads and updates them).
 	// Data comes from the "otclient" object in that server's config. Without it the button is hidden.
-	// OTClient keeps the player's settings in %APPDATA% (its own user dir), so the program folder is
-	// replaced as a whole on every update - no stale modules from an older version are left behind.
+	// OTClient keeps the player's settings in %APPDATA% (its own user dir), so the program folder always ends up
+	// exactly as published - no stale modules from an older version are left behind.
+	// 2.3: an update downloads only the changed files (DeltaUpdater); the whole archive is the first install and the fallback.
 	// XXXBOT is never started with OTClient (OTClient has its own bot).
 	public class OtcManager
 	{
@@ -107,9 +108,66 @@ namespace LauncherConfig
 
 		// ------------------------------------------------------------ download / update
 
-		// Downloads the published archive, checks its SHA-256 and swaps the whole program folder.
 		// Any failure leaves the installed version as it was.
-		public async Task InstallAsync(Action<int, long, long> progress, Action verifying)
+		public async Task InstallAsync(Action<int> checking, Action<int, long, long> progress, Action verifying)
+		{
+			if (await TryChangedFilesAsync(checking, progress, verifying))
+			{
+				return;
+			}
+			await InstallWholeAsync(progress, verifying);
+			DeltaUpdater.Log(launcherDirectory, "OTC " + Key + " " + entry.version + ": cała paczka");
+		}
+
+		// Only the files that differ from the published version; false = the whole archive has to be downloaded
+		private async Task<bool> TryChangedFilesAsync(Action<int> checking, Action<int, long, long> progress, Action verifying)
+		{
+			OtcEntry e = entry;
+			if (!DeltaUpdater.IsOffered(e.filesUrl, e.filesSha256) || !Directory.Exists(Folder))
+			{
+				return false;
+			}
+
+			try
+			{
+				DeltaUpdater.Result result = await Task.Run(() => DeltaUpdater.Run(new DeltaUpdater.Request
+				{
+					ListUrl = e.filesUrl,
+					ListSha256 = e.filesSha256,
+					ZipUrl = e.url,
+					ZipSha256 = e.sha256,
+					TargetFolder = Folder,
+					WorkFolder = StagingPath,
+					OwnedFolders = null,
+					IsRunning = RunningFromOurFolder,
+					RunningMessage = "OTClient jest uruchomiony. Zamknij go i spróbuj ponownie.",
+					Checking = checking,
+					Downloading = (received, total) => progress?.Invoke(total > 0 ? (int)(received * 100 / total) : 100, received, total),
+					Applying = verifying
+				}));
+				SaveInstalledVersion(e.version);
+				DeltaUpdater.Log(launcherDirectory, "OTC " + Key + " " + e.version + ": " + result);
+				return true;
+			}
+			catch (DeltaUpdater.DeltaUnavailableException ex)
+			{
+				DeltaUpdater.Log(launcherDirectory, "OTC " + Key + " " + e.version + ": pobieram całość - " + ex.Message);
+				return false;
+			}
+			catch (Exception ex)
+			{
+				DeltaUpdater.Log(launcherDirectory, "OTC " + Key + " " + e.version + ": błąd - " + ex.Message.Replace("\n", " "));
+				throw;
+			}
+		}
+
+		private void SaveInstalledVersion(string version)
+		{
+			File.WriteAllText(VersionFile, JsonConvert.SerializeObject(new Installed { version = version }, Formatting.Indented));
+		}
+
+		// Downloads the published archive, checks its SHA-256 and swaps the whole program folder
+		private async Task InstallWholeAsync(Action<int, long, long> progress, Action verifying)
 		{
 			BotManager.TryDeleteFile(DownloadPath);
 			BotManager.TryDeleteDirectory(StagingPath);
@@ -148,7 +206,7 @@ namespace LauncherConfig
 					}
 
 					SwapFolder(source, Folder);
-					File.WriteAllText(VersionFile, JsonConvert.SerializeObject(new Installed { version = e.version }, Formatting.Indented));
+					SaveInstalledVersion(e.version);
 				});
 			}
 			finally

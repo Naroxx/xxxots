@@ -20,6 +20,9 @@ namespace LauncherConfig
 		public string newClientUrl { get; set; }
 		// SHA-256 (hex) of the archive at newClientUrl; the download is rejected when it does not match
 		public string clientSha256 { get; set; }
+		// 2.3: list of files of that archive (DeltaUpdater); with it an update downloads only the changed files
+		public string clientFilesUrl { get; set; }
+		public string clientFilesSha256 { get; set; }
 		public string clientExecutable { get; set; }
 		// Launcher self-update: zip with "XXXOTS Launcher.exe" + dlls, installed when launcherVersion is newer
 		public string launcherUrl { get; set; }
@@ -134,6 +137,9 @@ namespace LauncherConfig
 		public string version { get; set; }
 		public string url { get; set; }
 		public string sha256 { get; set; }
+		// 2.3: list of files of the archive at url (DeltaUpdater); with it an update downloads only the changed files
+		public string filesUrl { get; set; }
+		public string filesSha256 { get; set; }
 		public string executable { get; set; }
 		public string folder { get; set; }
 		// Download size shown before the first download (MB), optional

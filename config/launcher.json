@@ -1,8 +1,8 @@
 {
 	"clientVersion": "15.00.249ccc-8",
-	"launcherVersion": "2.2",
-	"launcherUrl": "https://github.com/Naroxx/xxxots/releases/download/launcher-2.2/XXXOTS-Launcher.zip",
-	"launcherSha256": "ce18bae8c63c116f0196bd7634d8aedde6116b2525b61a977d19e56fe3440f9d",
+	"launcherVersion": "2.3",
+	"launcherUrl": "https://github.com/Naroxx/xxxots/releases/download/launcher-2.3/XXXOTS-Launcher.zip",
+	"launcherSha256": "21265b643d8f05352633c82224f2d7934eb26b8e17c0de6286affc7d1f0bb73c",
 	"replaceFolders": true,
 	"replaceFolderName": [
 		{
@@ -21,6 +21,8 @@
 	"clientFolder": "XXXOTS",
 	"newClientUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-8/XXXOTS-client.zip",
 	"clientSha256": "8fd9e91b34d31478d19bd2dc37c1f63601975768d605b3627958f387d189a851",
+	"clientFilesUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-8/XXXOTS-client.files.gz",
+	"clientFilesSha256": "948b4f82365d3144df1c681094c4fc45708a32a862f2877884212a2bd37e0748",
 	"clientExecutable": "XXXOTS.exe",
 	"botVersion": "1.3.4",
 	"botUrl": "https://github.com/Naroxx/xxxots/releases/download/xxxbot-1.3.4/XXXBOT-1.3.4.zip",
@@ -32,6 +34,8 @@
 		"version": "2026.12.14",
 		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.14/XXXOTS-OTClient.zip",
 		"sha256": "ed5403782d76209785e150504f56bdcafd0a812f12c02660d94fd1518104009e",
+		"filesUrl": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.14/XXXOTS-OTClient.files.gz",
+		"filesSha256": "1c94a881d5c5b1fd4307f4f85cc9341fd5f436b7679259445469b2bb8fee823e",
 		"executable": "XXXOTS-OTClient.exe",
 		"folder": "XXXOTS-OTClient",
 		"sizeMb": 284

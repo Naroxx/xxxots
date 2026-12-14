@@ -7,9 +7,9 @@ using System.Windows;
 [assembly: AssemblyCompany("XXXOTS")]
 [assembly: AssemblyProduct("XXXOTS Launcher")]
 [assembly: AssemblyCopyright("Copyright © 2026 XXXOTS")]
-[assembly: AssemblyVersion("2.2.0.0")]
-[assembly: AssemblyFileVersion("2.2.0.0")]
-[assembly: AssemblyInformationalVersion("2.2.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
+[assembly: AssemblyInformationalVersion("2.3.0")]
 [assembly: ComVisible(false)]
 
 [assembly: ThemeInfo(

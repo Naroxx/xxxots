@@ -36,6 +36,8 @@ namespace CanaryLauncherUpdate
 		string newVersion = "";
 		bool needUpdate = false;
 		bool downloading = false;
+		// 2.3: files of the client are being replaced - the window cannot be closed then
+		bool applying = false;
 
 		WebClient webClient = new WebClient();
 
@@ -107,6 +109,11 @@ namespace CanaryLauncherUpdate
 
 		static void CreateShortcut()
 		{
+			// Local tests (--config-xxx= / --config-ultra=) must not touch the desktop
+			if (!string.IsNullOrEmpty(ServerProfile.Xxx.ConfigOverride) || !string.IsNullOrEmpty(ServerProfile.Ultra.ConfigOverride))
+			{
+				return;
+			}
 			try
 			{
 				string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -339,15 +346,133 @@ namespace CanaryLauncherUpdate
 			buttonPlayIcon.Source = Img("pack://application:,,,/Assets/" + (play ? "icon_play.png" : "icon_update.png"));
 		}
 
-		private void UpdateClient()
+		private async Task UpdateClient()
 		{
+			if (ClientRunningFromOurFolder())
+			{
+				MessageBox.Show("Klient gry jest uruchomiony.\nZamknij go, a potem kliknij „Update” jeszcze raz.",
+					"XXXOTS Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+				return;
+			}
+
 			Directory.CreateDirectory(GetLauncherPath());
 			downloading = true;
+			progressbarDownload.Value = 0;
+			labelDownloadPercent.Content = "Download...";
 			labelDownloadPercent.Visibility = Visibility.Visible;
 			progressbarDownload.Visibility = Visibility.Visible;
 			labelClientVersion.Visibility = Visibility.Collapsed;
 			buttonPlay.Visibility = Visibility.Collapsed;
+			if (await TryUpdateChangedFiles())
+			{
+				return;
+			}
+			progressbarDownload.Value = 0;
 			webClient.DownloadFileAsync(new Uri(urlClient), Path.Combine(GetLauncherPath(), "tibia.zip"));
+		}
+
+		// 2.3: only the files that differ from the published version; false = the whole archive has to be downloaded
+		private async Task<bool> TryUpdateChangedFiles()
+		{
+			ClientConfig config = clientConfig;
+			string key = "klient " + current.Key + " " + config.clientVersion + ": ";
+			if (!DeltaUpdater.IsOffered(config.clientFilesUrl, config.clientFilesSha256) || string.IsNullOrEmpty(config.clientSha256)
+				|| !File.Exists(GetClientExecutablePath()))
+			{
+				return false;
+			}
+
+			try
+			{
+				var request = new DeltaUpdater.Request
+				{
+					ListUrl = config.clientFilesUrl,
+					ListSha256 = config.clientFilesSha256,
+					ZipUrl = config.newClientUrl,
+					ZipSha256 = config.clientSha256,
+					TargetFolder = GetLauncherPath(),
+					WorkFolder = Path.Combine(LauncherDirectory, "client-" + current.Key + "-update"),
+					OwnedFolders = config.replaceFolders && config.replaceFolderName != null
+						? Array.ConvertAll(config.replaceFolderName, f => f?.name)
+						: new string[0],
+					IsRunning = ClientRunningFromOurFolder,
+					RunningMessage = "Klient gry jest uruchomiony. Zamknij go i spróbuj ponownie.",
+					Checking = ShowChecking,
+					Downloading = (received, total) => ShowDownloading(total > 0 ? (int)(received * 100 / total) : 100, received, total),
+					Applying = () => Dispatcher.Invoke(() =>
+					{
+						applying = true;
+						ShowFinishing();
+					})
+				};
+				DeltaUpdater.Result result = await Task.Run(() => DeltaUpdater.Run(request));
+				File.WriteAllText(LocalConfigPath, JsonConvert.SerializeObject(config, Formatting.Indented));
+				DeltaUpdater.Log(LauncherDirectory, key + result);
+			}
+			catch (DeltaUpdater.DeltaUnavailableException ex)
+			{
+				DeltaUpdater.Log(LauncherDirectory, key + "pobieram całość - " + ex.Message);
+				return false;
+			}
+			catch (Exception ex)
+			{
+				applying = false;
+				DeltaUpdater.Log(LauncherDirectory, key + "błąd - " + ex.Message.Replace("\n", " "));
+				ShowUpdateFailed(ex.Message);
+				return true;
+			}
+
+			applying = false;
+			CreateShortcut();
+			downloading = false;
+			RefreshClientState();
+			return true;
+		}
+
+		private bool ClientRunningFromOurFolder()
+		{
+			string ours = Path.GetFullPath(GetClientExecutablePath());
+			foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ours)))
+			{
+				try
+				{
+					string path = BotManager.ImagePath(p.Id);
+					if (path != null && string.Equals(Path.GetFullPath(path), ours, StringComparison.OrdinalIgnoreCase))
+					{
+						return true;
+					}
+				}
+				finally
+				{
+					p.Dispose();
+				}
+			}
+			return false;
+		}
+
+		// Called from the worker thread
+		private void ShowChecking(int percent)
+		{
+			Dispatcher.BeginInvoke(new Action(() =>
+			{
+				progressbarDownload.Value = percent;
+				labelDownloadPercent.Content = "Checking files... " + percent + "%";
+			}));
+		}
+
+		private void ShowDownloading(int percent, long received, long total)
+		{
+			Dispatcher.BeginInvoke(new Action(() =>
+			{
+				progressbarDownload.Value = percent;
+				labelDownloadPercent.Content = total > 0 ? SizeSuffix(received) + " / " + SizeSuffix(total) : percent + "%";
+			}));
+		}
+
+		private void ShowFinishing()
+		{
+			progressbarDownload.Value = 100;
+			labelDownloadPercent.Content = "Finishing, wait...";
 		}
 
 		private async void buttonPlay_Click(object sender, RoutedEventArgs e)
@@ -367,12 +492,13 @@ namespace CanaryLauncherUpdate
 			{
 				try
 				{
-					UpdateClient();
+					await UpdateClient();
 				}
 				catch (Exception ex)
 				{
 					downloading = false;
 					labelVersion.Text = ex.GetBaseException().Message;
+					RefreshClientState();
 				}
 				return;
 			}
@@ -479,17 +605,7 @@ namespace CanaryLauncherUpdate
 				RefreshOtc();
 				try
 				{
-					await otc.InstallAsync(
-						(percent, received, total) => Dispatcher.BeginInvoke(new Action(() =>
-						{
-							progressbarDownload.Value = percent;
-							labelDownloadPercent.Content = total > 0 ? SizeSuffix(received) + " / " + SizeSuffix(total) : percent + "%";
-						})),
-						() => Dispatcher.BeginInvoke(new Action(() =>
-						{
-							progressbarDownload.Value = 100;
-							labelDownloadPercent.Content = "Finishing, wait...";
-						})));
+					await otc.InstallAsync(ShowChecking, ShowDownloading, () => Dispatcher.BeginInvoke(new Action(ShowFinishing)));
 				}
 				catch (Exception ex)
 				{
@@ -888,7 +1004,7 @@ namespace CanaryLauncherUpdate
 
 		private void CloseButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (botBusy || AnyOtcBusy)
+			if (botBusy || AnyOtcBusy || applying)
 			{
 				return;
 			}
