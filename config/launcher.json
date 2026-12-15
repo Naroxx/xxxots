@@ -1,5 +1,5 @@
 {
-	"clientVersion": "15.00.249ccc-8",
+	"clientVersion": "15.00.249ccc-9",
 	"launcherVersion": "2.3",
 	"launcherUrl": "https://github.com/Naroxx/xxxots/releases/download/launcher-2.3/XXXOTS-Launcher.zip",
 	"launcherSha256": "21265b643d8f05352633c82224f2d7934eb26b8e17c0de6286affc7d1f0bb73c",
@@ -19,10 +19,10 @@
 		}
 	],
 	"clientFolder": "XXXOTS",
-	"newClientUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-8/XXXOTS-client.zip",
-	"clientSha256": "8fd9e91b34d31478d19bd2dc37c1f63601975768d605b3627958f387d189a851",
-	"clientFilesUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-8/XXXOTS-client.files.gz",
-	"clientFilesSha256": "948b4f82365d3144df1c681094c4fc45708a32a862f2877884212a2bd37e0748",
+	"newClientUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-9/XXXOTS-client.zip",
+	"clientSha256": "f5753fa27519fb3bb437193afad7c79defd48ab0459231b9a49bfdefa702361d",
+	"clientFilesUrl": "https://github.com/Naroxx/xxxots/releases/download/client-15.00.249ccc-9/XXXOTS-client.files.gz",
+	"clientFilesSha256": "f59215433b6e70ea61239441bea5b38b5263f1c258b6ab7980d99a089775ae9e",
 	"clientExecutable": "XXXOTS.exe",
 	"botVersion": "1.3.4",
 	"botUrl": "https://github.com/Naroxx/xxxots/releases/download/xxxbot-1.3.4/XXXBOT-1.3.4.zip",
@@ -31,13 +31,13 @@
 	"botFolder": "XXXBOT",
 	"botPageUrl": "https://xxxots.pl/index.php/downloads#xxxbot",
 	"otclient": {
-		"version": "2026.12.15",
-		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.15/XXXOTS-OTClient.zip",
-		"sha256": "052c2ebd2556e44e6b522ac7aca17eae7022de21a99d9ae7bed5901a8994965c",
-		"filesUrl": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.15/XXXOTS-OTClient.files.gz",
-		"filesSha256": "6445caf9e39ad63fe7777c39f1c3f311651093ef2edc52d033943e1e1c841a8a",
+		"version": "2026.12.15b",
+		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.15b/XXXOTS-OTClient.zip",
+		"sha256": "a02f71cdb85ad8c9d3eadd1c61b13d5b82bddd58ea7124e96bfe99c0696f2df6",
+		"filesUrl": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.15b/XXXOTS-OTClient.files.gz",
+		"filesSha256": "b132750e79207ea121d9b214811fca92693df117017f58fd80a25c26810e29e6",
 		"executable": "XXXOTS-OTClient.exe",
 		"folder": "XXXOTS-OTClient",
-		"sizeMb": 279
+		"sizeMb": 278
 	}
 }
