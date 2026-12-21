@@ -31,11 +31,11 @@
 	"botFolder": "XXXBOT",
 	"botPageUrl": "https://xxxots.pl/index.php/downloads#xxxbot",
 	"otclient": {
-		"version": "2026.12.19",
-		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.19/XXXOTS-OTClient.zip",
-		"sha256": "0b148fba64b137c8e832cce338dcf5a533315b6bd4d02799730abd3ce32be168",
-		"filesUrl": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.19/XXXOTS-OTClient.files.gz",
-		"filesSha256": "5a5de7e531c3e71de41eee88b681b39c4d33e0cc8fbb7fdff947c2e53c68d5bf",
+		"version": "2026.12.21",
+		"url": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.21/XXXOTS-OTClient.zip",
+		"sha256": "847e8a4efe7cb800dee28195ecf88e3f0b61985fc0eaa5e864e32c25c3fdac0a",
+		"filesUrl": "https://github.com/Naroxx/xxxots/releases/download/otclient-2026.12.21/XXXOTS-OTClient.files.gz",
+		"filesSha256": "8ad768222d70b45fc8a9a480a1041d47e0978f01faa1dd49bb651f728ebfe6f7",
 		"executable": "XXXOTS-OTClient.exe",
 		"folder": "XXXOTS-OTClient",
 		"sizeMb": 279
